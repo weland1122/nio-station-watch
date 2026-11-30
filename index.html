@@ -1,0 +1,609 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>蔚来新站观察</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500&display=swap">
+<style>
+/* 版式：参考 nio.cn 官网加电地图 —— 白底、深海军蓝文字、细字重大数字、浅蓝海面地图、黑色胶囊按钮 */
+:root{
+  --bg:#ffffff; --bg2:#f4f6f9; --card:#ffffff; --line:#e4e8ee; --ink:#040b29; --ink2:#3d4257; --muted:#686d82;
+  --accent:#040b29; --teal:#00bebe; --teal-ink:#00858a; --gen5:#00a6ab; --gen4:#4263eb; --gen3:#7b61d9; --warn:#d9480f;
+  --sea:#c3daef; --land:#eef5fb; --landline:#b7cce0;
+  --num:"Outfit","PingFang SC","Microsoft YaHei",sans-serif;
+  --font:"Outfit","PingFang SC","Microsoft YaHei","Noto Sans CJK SC",system-ui,sans-serif;
+  color-scheme:light;
+}
+*{box-sizing:border-box} html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);font-weight:300}
+a{color:var(--ink);text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--line)} a:hover{text-decoration-color:var(--ink)}
+.wrap{max-width:1200px;margin:0 auto;padding-left:max(20px,env(safe-area-inset-left,0px));padding-right:max(20px,env(safe-area-inset-right,0px))}
+header{position:sticky;top:env(safe-area-inset-top,0px);z-index:10;background:rgba(255,255,255,.92);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+header .wrap{display:flex;align-items:center;gap:20px;height:64px}
+.brand{font-weight:500;font-size:17px;letter-spacing:.3px} .brand small{color:var(--muted);font-weight:300;font-size:12px;margin-left:10px}
+header nav{margin-left:auto;display:flex;gap:26px;font-size:14px} header nav a{color:var(--ink2);text-decoration:none} header nav a:hover{color:var(--ink)}
+.live{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px}
+.dot{width:6px;height:6px;border-radius:50%;background:var(--teal);animation:p 2s infinite}
+@keyframes p{0%{box-shadow:0 0 0 0 rgba(0,190,190,.55)}70%{box-shadow:0 0 0 7px rgba(0,190,190,0)}100%{box-shadow:0 0 0 0 rgba(0,190,190,0)}}
+@media (prefers-reduced-motion:reduce){.dot{animation:none}}
+
+.hero{padding:48px 0 8px}
+.eyebrow{color:var(--muted);font-size:12px;letter-spacing:3px}
+.hero h1{font-size:34px;margin:14px 0 10px;font-weight:300;display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}
+.hero h1 b{font-family:var(--num);font-size:84px;line-height:1;font-weight:300;font-variant-numeric:tabular-nums;margin:0 4px;letter-spacing:-1px}
+.hero .sub{color:var(--muted);margin:0;font-size:15px}
+.range{display:inline-flex;gap:8px;margin-top:22px}
+.range button{background:none;border:1px solid var(--line);color:var(--ink2);padding:8px 22px;border-radius:999px;cursor:pointer;font:inherit;font-size:14px}
+.range button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.range button:focus-visible,.chip:focus-visible,.prov button:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:0;margin-top:30px;border-top:1px solid var(--line)}
+.kpi{padding:18px 20px 18px 0}
+.kpis .kpi + .kpi{padding-left:20px;border-left:1px solid var(--line)}
+.kpi .l{font-size:14px;color:var(--muted)} .kpi .v{font-family:var(--num);font-size:36px;font-weight:300;margin-top:6px;font-variant-numeric:tabular-nums;color:var(--ink)}
+.kpi .v small{font-size:15px;color:var(--muted);font-weight:300;margin:0 6px 0 4px}
+.genbar{display:flex;height:4px;border-radius:2px;overflow:hidden;margin-top:12px;background:var(--line)}
+.genlegend{display:flex;gap:12px;font-size:12px;color:var(--ink2);margin-top:8px;flex-wrap:wrap}
+.genlegend i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:4px}
+
+.mapcard{margin-top:28px;background:var(--sea);border-radius:16px;position:relative;overflow:hidden}
+.maphead{position:absolute;top:20px;left:24px;z-index:2;background:rgba(255,255,255,.86);backdrop-filter:blur(6px);border-radius:12px;padding:14px 16px;display:grid;gap:10px;max-width:calc(100% - 48px)}
+.maphead h2{margin:0;font-size:16px;font-weight:400}
+.maplegend{display:grid;gap:6px;font-size:13px;color:var(--ink2)}
+.maplegend span{display:inline-flex;align-items:center;gap:8px}
+.maplegend img{width:20px;height:20px}
+.maplegend .lgh{font-size:11px;color:var(--muted);letter-spacing:1px;margin-top:4px}
+.maplegend .dotk{display:inline-block;border-radius:50%;margin:0 6px 0 6px;flex:none}
+.maplegend em{font-style:normal;color:var(--muted);font-variant-numeric:tabular-nums}
+#nmap{width:100%;height:680px}
+.mapreset{position:absolute;right:20px;top:20px;z-index:2;border:0;background:#fff;color:var(--ink);border-radius:999px;padding:7px 16px;font:inherit;font-size:13px;cursor:pointer;box-shadow:0 6px 18px -8px rgba(4,11,41,.35)}
+.mapreset:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+.mapnote{margin:0;padding:10px 24px 14px;font-size:12px;color:var(--ink2);background:rgba(255,255,255,.55)}
+.tip{font-family:var(--font);font-size:12px;line-height:1.65;max-width:300px;white-space:normal;color:var(--ink2)}
+.tip b{font-size:15px;font-weight:500;display:block;margin-bottom:4px;color:var(--ink)}
+.tip .w{color:var(--teal-ink)} .tip .m{color:var(--muted)} .tip .bad{color:var(--warn)}
+
+.layout{display:grid;grid-template-columns:240px 1fr;gap:32px;margin-top:40px}
+aside{position:sticky;top:84px;align-self:start}
+.panel{padding:0 0 18px;margin-bottom:18px;border-bottom:1px solid var(--line)}
+.panel h3{margin:0 0 12px;font-size:13px;color:var(--muted);font-weight:400;letter-spacing:.5px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line);background:none;color:var(--ink2);border-radius:999px;padding:5px 12px;font:inherit;font-size:13px;cursor:pointer}
+.chip.on{border-color:var(--accent);background:var(--accent);color:#fff}
+.prov{display:grid;gap:4px;max-height:340px;overflow:auto}
+.prov button{display:grid;grid-template-columns:56px 1fr 26px;align-items:center;gap:8px;background:none;border:0;color:var(--ink2);font:inherit;font-size:13px;cursor:pointer;padding:4px 0;text-align:left}
+.prov button.on{color:var(--ink);font-weight:500}
+.prov .bar{height:4px;border-radius:2px;background:#b9c9dc} .prov button.on .bar{background:var(--ink)}
+.prov .n{text-align:right;font-variant-numeric:tabular-nums;font-family:var(--num)}
+
+.list-head{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:16px;gap:12px;flex-wrap:wrap}
+.list-head h2{margin:0;font-size:22px;font-weight:400} .list-head span{color:var(--muted);font-size:13px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px}
+.site{min-width:0;background:var(--card);border:1px solid var(--line);border-radius:12px;display:flex;flex-direction:column;transition:box-shadow .2s,border-color .2s}
+.site:hover{border-color:#cfd6e0;box-shadow:0 12px 32px -18px rgba(4,11,41,.28)}
+.site.flash{border-color:var(--teal);box-shadow:0 0 0 3px rgba(0,190,190,.25)}
+.band{display:flex;align-items:center;justify-content:space-between;padding:14px 16px 0}
+.gen{display:inline-flex;align-items:center;gap:8px;font-weight:500;font-size:14px}
+.newtag{font-size:11px;color:var(--muted)}
+.body{padding:10px 16px 16px;display:flex;flex-direction:column;gap:8px;flex:1}
+.site h4{margin:0;font-size:17px;font-weight:500;line-height:1.4}
+.where{font-size:13px;color:var(--teal-ink)} .addr{font-size:12px;color:var(--muted);line-height:1.6}
+.fac{display:flex;gap:6px;flex-wrap:wrap}
+.fac span{font-size:12px;padding:2px 8px;border-radius:4px;background:var(--bg2);color:var(--ink2)}
+.fac span.sw{background:#e3f7f7;color:var(--teal-ink)}
+.fac span.bad{background:#fff0e6;color:var(--warn)}
+.tags{font-size:12px;color:var(--muted)}
+.foot{margin-top:auto;display:flex;gap:14px;font-size:13px;padding-top:6px}
+.empty{color:var(--muted);padding:40px;text-align:center;border:1px dashed var(--line);border-radius:12px;grid-column:1/-1}
+
+section.block{margin-top:64px}
+section.block h2{font-size:22px;font-weight:400;margin:0 0 6px} section.block p.note{color:var(--muted);font-size:13px;margin:0 0 18px}
+.nat{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--line)}
+.nat .kpi{padding:18px 20px;border-bottom:1px solid var(--line)}
+.nat .kpi:not(:nth-child(4n+1)){border-left:1px solid var(--line)}
+.links{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.links a{display:block;background:var(--bg2);border-radius:12px;padding:20px;color:var(--ink);text-decoration:none;font-weight:400}
+.links a:hover{background:#eaeef3}
+.links a small{display:block;color:var(--muted);margin-top:6px;font-size:12px;font-weight:300}
+footer{margin:64px 0 30px;color:var(--muted);font-size:12px;line-height:1.9;border-top:1px solid var(--line);padding-top:20px}
+@media (max-width:860px){
+  #nmap{height:460px}
+  .maphead{position:static;max-width:none;border-radius:0;background:rgba(255,255,255,.7)}
+  .layout{grid-template-columns:1fr} aside{position:static}
+  .kpis,.nat{grid-template-columns:repeat(2,1fr)}
+  .kpis .kpi:nth-child(3){padding-left:0;border-left:0}
+  .nat .kpi{border-left:0!important}
+  .links{grid-template-columns:1fr}
+  .hero h1{font-size:24px} .hero h1 b{font-size:60px}
+  header nav{display:none}
+}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <div class="brand">蔚来新站观察<small>非官方 · 数据直连蔚来加电地图</small></div>
+  <nav><a href="#new">新上线</a><a href="#map">新站地图</a><a href="#nation">全国网络</a><a href="#more">了解换电</a></nav>
+  <div class="live"><span class="dot"></span><span id="clock">连接中…</span></div>
+</div></header>
+
+<main class="wrap">
+  <section class="hero" id="new">
+    <div class="eyebrow">NEW STATIONS · 每天新上线</div>
+    <h1><span id="rangeWord">今日</span>新上线<b id="bigNum">–</b>座</h1>
+    <p class="sub" id="heroSub">正在从蔚来官方加电地图读取…</p>
+    <div class="range" id="range">
+      <button data-r="day" class="on">今日</button><button data-r="week">本周</button><button data-r="month">本月</button>
+    </div>
+    <div class="kpis">
+      <div class="kpi"><div class="l">换电站</div><div class="v" id="kSwap">–</div>
+        <div class="genbar" id="genBar"></div><div class="genlegend" id="genLegend"></div></div>
+      <div class="kpi"><div class="l">超充站</div><div class="v" id="kSuper">–</div></div>
+      <div class="kpi"><div class="l">目的地充电站</div><div class="v" id="kDest">–</div></div>
+      <div class="kpi"><div class="l">覆盖省份 / 城市</div><div class="v" id="kGeo">–</div></div>
+    </div>
+  </section>
+
+  <section class="mapcard" id="map">
+    <div class="maphead">
+      <h2><span id="mapWord">今日</span>新站分布</h2>
+      <div class="maplegend" id="mapLegend"></div>
+    </div>
+    <div id="nmap" role="img" aria-label="新上线站点分布地图"></div>
+    <button type="button" class="mapreset" id="mapReset">回到全国</button>
+    <p class="mapnote">鼠标移到标记上看站点详情，点标记跳到下方卡片；滚轮缩放、拖动平移。地图只画新上线的站，全部站点请看
+      <a href="https://chargermap.nio.com/pe/h5/static/chargermap?channel=official" target="_blank" rel="noopener">蔚来官方加电地图 ↗</a></p>
+  </section>
+
+  <div class="layout">
+    <aside>
+      <div class="panel"><h3>站点类型</h3><div class="chips" id="fType"></div></div>
+      <div class="panel"><h3>换电站代际</h3><div class="chips" id="fGen"></div></div>
+      <div class="panel"><h3>建在哪里（按省）</h3><div class="prov" id="fProv"></div></div>
+      <div class="panel"><h3>位置类型</h3><div class="chips" id="fPlace"></div></div>
+    </aside>
+    <div>
+      <div class="list-head"><h2>新站名录</h2><span id="listInfo"></span></div>
+      <div class="grid" id="grid"></div>
+    </div>
+  </div>
+
+  <section class="block" id="nation">
+    <h2>全国网络 · 官方实时数字</h2>
+    <p class="note" id="natTime">数字来自官方加电地图的实时统计。</p>
+    <div class="nat">
+      <div class="kpi"><div class="l">累计换电次数</div><div class="v" id="nSwapOrders">–</div></div>
+      <div class="kpi"><div class="l">换电站</div><div class="v" id="nSwap">–</div></div>
+      <div class="kpi"><div class="l">其中高速换电站</div><div class="v" id="nHwy">–</div></div>
+      <div class="kpi"><div class="l">充换电站总数</div><div class="v" id="nAll">–</div></div>
+      <div class="kpi"><div class="l">累计充电次数</div><div class="v" id="nChargeOrders">–</div></div>
+      <div class="kpi"><div class="l">蔚来充电站 / 桩</div><div class="v" id="nCharge">–</div></div>
+      <div class="kpi"><div class="l">接入第三方充电桩</div><div class="v" id="nThird">–</div></div>
+      <div class="kpi"><div class="l">充电量中第三方用户占比</div><div class="v" id="nRate">–</div></div>
+    </div>
+  </section>
+
+  <section class="block" id="more">
+    <h2>了解换电</h2>
+    <p class="note">介绍内容直接看官方页面，这里不再重复写一遍。</p>
+    <div class="links">
+      <a href="https://www.nio.cn/nio-power" target="_blank" rel="noopener">蔚来能源 NIO Power<small>官方介绍：换电、充电、BaaS 电池租用</small></a>
+      <a href="https://chargermap.nio.com/pe/h5/static/chargermap?channel=official" target="_blank" rel="noopener">官方加电地图<small>全国所有换电站、充电站，可搜索、可点开</small></a>
+      <a href="https://www.nio.cn/news" target="_blank" rel="noopener">蔚来资讯中心<small>新站、新一代换电站的官方新闻</small></a>
+    </div>
+  </section>
+
+  <footer>
+    本页为个人观察页，<b>非蔚来官方产品</b>。站点、代际、位置、数字均实时读取自蔚来官方加电地图（chargermap.nio.com）的公开数据；
+    代际取自官方给每座换电站标注的「换电站 N.0」标签，没有标注的显示为"未标注"。官方只按"今日 / 本周 / 本月"分档，
+    不提供精确上线日期。新站名录每 10 分钟、累计换电次数每 15 秒自动刷新；地图底层的全国站点为定期更新的官方图层。
+  </footer>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/echarts/5.4.3/echarts.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/echarts@4.9.0/map/js/china.js"></script>
+<script>
+(() => {
+'use strict';
+const API = 'https://gateway-front-external.nio.com/moat/100119/pe/powermap/h5/charge-map/';
+const COMMON = 'app_ver=5.2.0&client=pc&container=brower&lang=zh&region=CN&app_id=100119&channel=official&brand=nio&hash_type=sha256';
+const $ = (id) => document.getElementById(id);
+const fmt = (n) => Number(n).toLocaleString('zh-CN');
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Shanghai' });
+
+/* 发布版：数据在构建时写进页面（window.__SNAPSHOT__），不再联网请求 */
+const SNAP = window.__SNAPSHOT__ || null;
+
+async function api(path, params, body) {
+  if (SNAP) {
+    const m = /time_dim_code=(\w+)/.exec(params || '');
+    const d = SNAP.api[path + (m ? ':' + m[1] : '')];
+    if (!d) throw new Error('no_snapshot');
+    return d;
+  }
+  const url = `${API}${path}?${COMMON}&timestamp=${Date.now()}${params ? '&' + params : ''}`;
+  const res = await fetch(url, body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : undefined);
+  const j = await res.json();
+  if (j.result_code !== 'success') throw new Error(j.result_code);
+  return j.data;
+}
+
+/* ---------- 本机缓存：地区、照片、首次发现日期 ---------- */
+const store = {
+  get(k) { try { return JSON.parse(localStorage.getItem('nsw:' + k) || '{}'); } catch (e) { return {}; } },
+  set(k, v) { try { localStorage.setItem('nsw:' + k, JSON.stringify(v)); } catch (e) {} }
+};
+const geoCache = SNAP ? SNAP.geo : store.get('geo');
+const firstSeen = {}; // 公开版不显示"首次发现"（那是看的人自己第一次打开的日期，会误导）
+
+async function pool(items, n, fn) {
+  let i = 0;
+  await Promise.all(Array.from({ length: n }, async () => {
+    while (i < items.length) { const it = items[i++]; try { await fn(it); } catch (e) {} }
+  }));
+}
+
+/* ---------- 站点解析 ---------- */
+const TYPE = { PowerSwap: '换电站', NioChargeStationNpc: '超充站', NioChargeStationDest: '目的地充电站' };
+const GEN_COLOR = { '5.0': 'var(--gen5)', '4.0': '#040b29', '3.0': 'var(--gen3)', '未标注': '#8a93a6' };
+const GEN_NAME = { '5.0': '五代站', '4.0': '四代站', '3.0': '三代站', '2.0': '二代站', '1.0': '一代站' };
+const BAD = /维护|停业|暂停|关闭|故障/;
+
+/* 官方给的是百度坐标，页面里的中国地图用国测局坐标，先换算 */
+function bd2gcj(lng, lat) {
+  const x = lng - 0.0065, y = lat - 0.006;
+  const z = Math.sqrt(x * x + y * y) - 0.00002 * Math.sin(y * Math.PI * 3000 / 180);
+  const t = Math.atan2(y, x) - 0.000003 * Math.cos(x * Math.PI * 3000 / 180);
+  return [z * Math.cos(t), z * Math.sin(t)];
+}
+
+function parse(r) {
+  const tags = (r.tag_list_new || []).map((t) => t.text);
+  const genTag = tags.find((t) => /^换电站\d/.test(t));
+  const gen = r.point_sub_type === 'PowerSwap' ? (genTag ? genTag.replace('换电站', '') : '未标注') : null;
+  const [lng, lat] = bd2gcj(...(r.location || '').split(',').map(Number));
+  const name = r.name.replace(/\s+/g, ' ').trim();
+  const base = name.replace(/\s*蔚来(换电站|超充站|目充站|充电站|目的地充电站)\s*$/, '').trim();
+  return {
+    id: r.id, name, base, sub: r.point_sub_type, type: TYPE[r.point_sub_type] || '充电站',
+    gen, lng, lat, address: r.address,
+    status: tags.filter((t) => BAD.test(t)),
+    highway: tags.includes('高速服务区') || /高速|服务区/.test(name),
+    features: tags.filter((t) => !/^换电站\d/.test(t) && !BAD.test(t))
+  };
+}
+
+/* 同一地点（同名、相距约 500 米内）的换电站 / 超充 / 目充合并成一张卡 */
+function groupSites(list) {
+  const sites = [];
+  for (const s of list) {
+    const hit = sites.find((g) => g.base === s.base && Math.abs(g.lng - s.lng) < 0.005 && Math.abs(g.lat - s.lat) < 0.005);
+    if (hit) hit.items.push(s); else sites.push({ base: s.base, lng: s.lng, lat: s.lat, items: [s] });
+  }
+  for (const g of sites) {
+    g.items.sort((a, b) => (a.sub === 'PowerSwap' ? 0 : 1) - (b.sub === 'PowerSwap' ? 0 : 1));
+    g.main = g.items[0];
+    g.swap = g.items.find((x) => x.sub === 'PowerSwap');
+    g.highway = g.items.some((x) => x.highway);
+  }
+  return sites;
+}
+
+/* ---------- 状态 ---------- */
+const state = { range: 'day', data: {}, type: '全部', gen: '全部', prov: '全部', place: '全部' };
+
+async function loadRange(r) {
+  if (state.data[r]) return state.data[r];
+  const d = await api('v1/resource/new-station/detail', `longitude=116.397&latitude=39.909&time_dim_code=${r}`,
+    { filter_request: { 'recharge|ps': null, 'recharge|cs': null } });
+  const list = (d.resources || []).map(parse);
+  let changed = false;
+  for (const s of list) if (!firstSeen[s.id]) { firstSeen[s.id] = today; changed = true; }
+  if (changed && !SNAP) store.set('seen', firstSeen);
+  state.data[r] = list;
+  if (!SNAP) enrich(list);
+  return list;
+}
+
+/* 用官方的地址解析接口补省 / 市 / 区 */
+let enrichTimer;
+async function enrich(list) {
+  const needGeo = list.filter((s) => !geoCache[s.id]);
+  const tick = () => { clearTimeout(enrichTimer); enrichTimer = setTimeout(render, 200); };
+  await pool(needGeo, 6, async (s) => {
+    const g = await api('v1/rgeo', `longitude=${s.lng}&latitude=${s.lat}&page_source=chargermap&tag=nsw`);
+    geoCache[s.id] = { p: g.province || '', c: g.city || '', d: g.district || '' };
+    tick();
+  });
+  store.set('geo', geoCache);
+  render();
+}
+
+const shortProv = (p) => (p || '').replace(/(省|市|壮族自治区|回族自治区|维吾尔自治区|自治区|特别行政区)$/, '') || '未知';
+const geoOf = (s) => geoCache[s.id];
+const genColor = (g) => GEN_COLOR[g] || '#8a93a6';
+
+/* ---------- 代际标志：参考蔚来设计语言 —— 圆形、细线、深海军蓝与白、轻字重数字，五代加一道青色能量环 ----------
+   数字用页面的细圆体，必须等字体加载后用画布绘制成图片（图片里的矢量图用不了网页字体）。 */
+const NAVY = '#040b29';
+const BADGE = {};
+const BADGE_SPEC = {
+  '5.0': { fill: NAVY, ring: NAVY, halo: '#00bebe', ink: '#ffffff', main: '5', sub: '' },
+  '4.0': { fill: '#ffffff', ring: NAVY, halo: null, ink: NAVY, main: '4', sub: '' },
+  swap: { fill: '#ffffff', ring: '#8a93a6', halo: null, ink: '#686d82', main: '–', sub: '' },
+  charge: { fill: '#ffffff', ring: '#7d9cc4', halo: null, ink: '#3f5f8a', bolt: true }
+};
+async function buildBadges() {
+  try { await Promise.race([document.fonts.load('300 40px Outfit'), new Promise((ok) => setTimeout(ok, 2000))]); } catch (e) {}
+  const S = 96, c = S / 2;
+  for (const [k, s] of Object.entries(BADGE_SPEC)) {
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = S;
+    const x = cv.getContext('2d');
+    if (s.halo) { x.beginPath(); x.arc(c, c, 46, 0, Math.PI * 2); x.strokeStyle = s.halo; x.lineWidth = 3; x.stroke(); }
+    x.beginPath(); x.arc(c, c, s.halo ? 39 : 42, 0, Math.PI * 2);
+    x.fillStyle = s.fill; x.fill();
+    x.strokeStyle = s.ring; x.lineWidth = s.halo ? 0 : 3; if (!s.halo) x.stroke();
+    x.fillStyle = s.ink; x.strokeStyle = s.ink;
+    if (s.bolt) {
+      x.lineWidth = 4; x.lineJoin = 'round'; x.lineCap = 'round';
+      x.beginPath(); x.moveTo(53, 24); x.lineTo(37, 51); x.lineTo(50, 51); x.lineTo(43, 72); x.lineTo(60, 44); x.lineTo(47, 44); x.closePath(); x.stroke();
+    } else {
+      x.textBaseline = 'alphabetic';
+      x.font = '300 44px Outfit, "Helvetica Neue", Arial, sans-serif';
+      const mw = x.measureText(s.main).width;
+      x.font = '400 20px Outfit, "Helvetica Neue", Arial, sans-serif';
+      const sw = s.sub ? x.measureText(s.sub).width : 0;
+      const left = c - (mw + sw) / 2;
+      x.font = '300 54px Outfit, "Helvetica Neue", Arial, sans-serif';
+      x.textAlign = 'center';
+      x.fillText(s.main, c, 67);
+      x.textAlign = 'left';
+      if (s.sub) { x.font = '400 20px Outfit, "Helvetica Neue", Arial, sans-serif'; x.fillText(s.sub, left + mw, 63); }
+    }
+    BADGE[k] = cv.toDataURL('image/png');
+  }
+}
+const badgeOf = (g) => (g.swap ? (BADGE[g.swap.gen] || BADGE.swap) : BADGE.charge);
+const RIPPLE = { '5.0': '#00bebe', '4.0': '#7d8bb0' };
+
+/* ---------- 渲染 ---------- */
+function chipRow(el, options, key) {
+  el.innerHTML = options.map(([v, label]) => `<button class="chip${state[key] === v ? ' on' : ''}" data-v="${esc(v)}">${esc(label)}</button>`).join('');
+  el.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; state[key] = b.dataset.v; render(); };
+}
+
+function render() {
+  const list = state.data[state.range];
+  if (!list) return;
+  $('rangeWord').textContent = { day: '今日', week: '本周', month: '本月' }[state.range];
+  $('bigNum').textContent = list.length;
+
+  const swaps = list.filter((s) => s.sub === 'PowerSwap');
+  const gens = {};
+  swaps.forEach((s) => { gens[s.gen] = (gens[s.gen] || 0) + 1; });
+  const genKeys = Object.keys(gens).sort((a, b) => (a === '未标注') - (b === '未标注') || b.localeCompare(a));
+  $('kSwap').innerHTML = `${swaps.length}<small>座</small>`;
+  $('kSuper').innerHTML = `${list.filter((s) => s.sub === 'NioChargeStationNpc').length}<small>座</small>`;
+  $('kDest').innerHTML = `${list.filter((s) => s.sub === 'NioChargeStationDest').length}<small>座</small>`;
+  $('genBar').innerHTML = genKeys.map((g) => `<i style="flex:${gens[g]};background:${genColor(g)}"></i>`).join('');
+  $('genLegend').innerHTML = genKeys.map((g) => `<span><i style="background:${genColor(g)}"></i>${GEN_NAME[g] || g} ${gens[g]}</span>`).join('');
+
+  const provs = {}, cities = new Set();
+  list.forEach((s) => { const g = geoOf(s); if (g) { const p = shortProv(g.p); provs[p] = (provs[p] || 0) + 1; cities.add(g.c); } });
+  const located = list.filter(geoOf).length;
+  $('kGeo').innerHTML = located ? `${Object.keys(provs).length}<small>省</small>${cities.size}<small>城</small>` : '<small>定位中…</small>';
+  const highwayN = groupSites(list).filter((g) => g.highway).length;
+  $('heroSub').textContent = `${swaps.length} 座换电站中，五代站 ${gens['5.0'] || 0} 座、四代站 ${gens['4.0'] || 0} 座；高速服务区 ${highwayN} 处。数据来自蔚来官方加电地图。`;
+
+  chipRow($('fType'), [['全部', '全部'], ['换电站', '换电站'], ['超充站', '超充站'], ['目的地充电站', '目充站']], 'type');
+  chipRow($('fGen'), [['全部', '全部'], ...genKeys.map((g) => [g, `${GEN_NAME[g] || g} ${gens[g]}`])], 'gen');
+  chipRow($('fPlace'), [['全部', '全部'], ['高速', '高速服务区'], ['城区', '城区 / 其他']], 'place');
+
+  const provList = Object.entries(provs).sort((a, b) => b[1] - a[1]);
+  const max = provList.length ? provList[0][1] : 1;
+  $('fProv').innerHTML = `<button class="${state.prov === '全部' ? 'on' : ''}" data-v="全部"><span>全部</span><span></span><span class="n">${list.length}</span></button>`
+    + provList.map(([p, n]) => `<button class="${state.prov === p ? 'on' : ''}" data-v="${esc(p)}"><span>${esc(p)}</span><span class="bar" style="width:${(n / max) * 100}%"></span><span class="n">${n}</span></button>`).join('')
+    + (located < list.length ? `<div style="font-size:12px;color:var(--muted)">定位中 ${located}/${list.length}</div>` : '');
+  $('fProv').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; state.prov = b.dataset.v; render(); };
+
+  // 先按条件筛单个站，再把同地点的站合成一张卡
+  const filtered = list.filter((s) => {
+    if (state.type !== '全部' && s.type !== state.type) return false;
+    if (state.gen !== '全部' && s.gen !== state.gen) return false;
+    if (state.prov !== '全部') { const g = geoOf(s); if (!g || shortProv(g.p) !== state.prov) return false; }
+    if (state.place === '高速' && !s.highway) return false;
+    if (state.place === '城区' && s.highway) return false;
+    return true;
+  });
+  const shownIds = new Set(filtered.map((s) => s.id));
+  const sites = groupSites(list).filter((g) => g.items.some((x) => shownIds.has(x.id)));
+  $('listInfo').textContent = `${sites.length} 个地点 · ${filtered.length} 座站`;
+  $('grid').innerHTML = sites.length ? sites.map(card).join('') : '<div class="empty">没有符合条件的站点</div>';
+  $('mapWord').textContent = $('rangeWord').textContent;
+  drawMap(sites);
+}
+
+/* ---------- 新站地图：复刻官方加电地图底图（浅蓝海面、金色国界、全国站点），新站标志叠在最上层 ---------- */
+let chart = null, layers = null, layersTried = false;
+const OFFICIAL = { sea: '#c3daef', land: '#eaf3fb', inner: '#d3e2f0', border: '#c9a45c', swap: '#1f3a60', charge: '#7d9cc4', third: '#b4c2d4' };
+
+async function loadLayers() {
+  if (layersTried) return layers;
+  layersTried = true;
+  try { layers = await (await fetch('layers.json')).json(); } catch (e) { layers = null; }
+  return layers;
+}
+const pairs = (a) => { const out = []; for (let i = 0; i < (a || []).length; i += 2) out.push([a[i], a[i + 1]]); return out; };
+
+async function drawMap(sites) {
+  const el = $('nmap');
+  if (!window.echarts || !echarts.getMap || !echarts.getMap('china')) {
+    el.innerHTML = '<div class="empty">地图组件没有加载成功，刷新页面再试；下方名录不受影响。</div>';
+    return;
+  }
+  const first = !chart;
+  if (first) {
+    chart = echarts.init(el, null, { renderer: 'canvas' });
+    window.addEventListener('resize', () => chart.resize());
+    chart.on('click', (p) => {
+      const k = p.data && p.data.k;
+      const target = k && [...document.querySelectorAll('.site')].find((x) => x.dataset.k === k);
+      if (!target) return;
+      target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      target.classList.add('flash');
+      setTimeout(() => target.classList.remove('flash'), 1600);
+    });
+    // 两层地图：底层画金色粗边（只露出国界），上层盖住省界；拖动缩放时让底层跟着上层走
+    chart.on('georoam', () => {
+      const g = chart.getOption().geo;
+      chart.setOption({ geo: [{ center: g[1].center, zoom: g[1].zoom }, {}] });
+    });
+  }
+  const L = await loadLayers();
+  const pts = sites.filter((g) => isFinite(g.lng) && isFinite(g.lat)).map((g) => ({
+    name: g.base, value: [g.lng, g.lat], k: g.main.id, site: g,
+    symbol: 'image://' + badgeOf(g), symbolSize: g.swap ? 30 : 22
+  }));
+  const ripples = pts.filter((p) => p.site.swap).map((p) => ({ value: p.value, itemStyle: { color: RIPPLE[p.site.swap.gen] || '#8a93a6' } }));
+  const geoBase = { map: 'china', layoutCenter: ['54%', '52%'], layoutSize: '138%', silent: true, label: { show: false }, emphasis: { disabled: true }, select: { disabled: true } };
+  const base = (data, size, color, z, name) => ({
+    type: 'scatter', name, coordinateSystem: 'geo', geoIndex: 1, data, symbolSize: size, large: true, largeThreshold: 1000,
+    silent: true, z, itemStyle: { color }, animation: false
+  });
+  const option = {
+    backgroundColor: OFFICIAL.sea,
+    tooltip: {
+      trigger: 'item', confine: true, backgroundColor: '#ffffff', borderWidth: 0, padding: [12, 14],
+      textStyle: { color: '#040b29' }, extraCssText: 'border-radius:12px;box-shadow:0 14px 36px -12px rgba(4,11,41,.35)',
+      formatter: (p) => (p.data && p.data.site ? tip(p.data.site) : '')
+    },
+    geo: [
+      { ...geoBase, z: 0, itemStyle: { areaColor: OFFICIAL.land, borderColor: OFFICIAL.border, borderWidth: 2.6 } },
+      { ...geoBase, z: 1, roam: true, scaleLimit: { min: 0.8, max: 14 }, silent: false,
+        itemStyle: { areaColor: OFFICIAL.land, borderColor: OFFICIAL.inner, borderWidth: 0.6 } }
+    ],
+    series: [
+      base(L ? pairs(L.third) : [], 1.6, OFFICIAL.third, 2, 'third'),
+      base(L ? pairs(L.charge) : [], 3.2, OFFICIAL.charge, 3, 'charge'),
+      base(L ? pairs(L.swap) : [], 4.4, OFFICIAL.swap, 4, 'swap'),
+      { type: 'effectScatter', coordinateSystem: 'geo', geoIndex: 1, data: ripples, symbolSize: 28, silent: true, z: 5,
+        rippleEffect: { scale: 2.4, brushType: 'stroke', period: 3 }, itemStyle: { opacity: 0.6 } },
+      { type: 'scatter', coordinateSystem: 'geo', geoIndex: 1, data: pts, z: 6, emphasis: { scale: 1.35 } }
+    ]
+  };
+  if (first) chart.setOption(option);
+  else chart.setOption({ series: option.series }, { replaceMerge: ['series'] });
+  if (L && L.counts) {
+    $('lgSwap').textContent = fmt(L.counts.swap);
+    $('lgCharge').textContent = fmt(L.counts.charge);
+    $('lgThird').textContent = fmt(L.counts.third);
+  }
+}
+
+function tip(g) {
+  const geo = geoOf(g.main);
+  const where = geo ? [shortProv(geo.p), geo.c !== geo.p ? geo.c : '', geo.d].filter(Boolean).join(' · ') : '';
+  const gen = g.swap ? (GEN_NAME[g.swap.gen] || '换电站（未标注代际）') : g.main.type;
+  const fac = g.items.map((x) => (x.sub === 'PowerSwap' ? '换电站 ' + (x.gen === '未标注' ? '' : x.gen) : x.type)).join(' + ');
+  const status = [...new Set(g.items.flatMap((x) => x.status))];
+  const feats = [...new Set(g.items.flatMap((x) => x.features))].filter((t) => t !== '高速服务区').slice(0, 4);
+  return `<div class="tip"><b>${esc(g.base)}</b>`
+    + `<div><img src="${badgeOf(g)}" width="14" height="14" style="vertical-align:-2px"> ${esc(gen)}${g.highway ? ' · 高速服务区' : ''}</div>`
+    + (where ? `<div class="w">${esc(where)}</div>` : '')
+    + `<div class="m">${esc(g.main.address)}</div>`
+    + `<div>${esc(fac)}</div>`
+    + (status.length ? `<div class="bad">${status.map(esc).join(' · ')}</div>` : '')
+    + (feats.length ? `<div class="m">${feats.map(esc).join(' · ')}</div>` : '')
+    + '</div>';
+}
+
+function card(g) {
+  const m = g.main, sw = g.swap, geo = geoOf(m);
+  const genTxt = sw ? (GEN_NAME[sw.gen] || '换电站') : m.type;
+  const genBg = sw ? genColor(sw.gen) : '#3d4257';
+  const where = geo ? [shortProv(geo.p), geo.c !== geo.p ? geo.c : '', geo.d].filter(Boolean).join(' · ') : '定位中…';
+  const seen = firstSeen[m.id];
+  const status = [...new Set(g.items.flatMap((x) => x.status))];
+  const feats = [...new Set(g.items.flatMap((x) => x.features))].filter((t) => t !== '高速服务区').slice(0, 5);
+  const mapUrl = `https://api.map.baidu.com/marker?location=${m.lat},${m.lng}&title=${encodeURIComponent(m.name)}&content=${encodeURIComponent(m.address || '')}&output=html&coord_type=gcj02&src=nsw`;
+  return `<article class="site" data-k="${esc(m.id)}">
+    <div class="band"><span class="gen" style="color:${genBg}"><img src="${badgeOf(g)}" alt="" width="22" height="22">${esc(genTxt)}</span>
+      ${seen ? `<span class="newtag">首次发现 ${seen.slice(5)}</span>` : ''}</div>
+    <div class="body">
+      <h4>${esc(g.base)}</h4>
+      <div class="where">${esc(where)}${g.highway ? ' · 高速服务区' : ''}</div>
+      <div class="addr">${esc(m.address)}</div>
+      <div class="fac">${g.items.map((x) => `<span class="${x.sub === 'PowerSwap' ? 'sw' : ''}">${esc(x.sub === 'PowerSwap' ? '换电站 ' + (x.gen === '未标注' ? '' : x.gen) : x.type)}</span>`).join('')}${status.map((t) => `<span class="bad">${esc(t)}</span>`).join('')}</div>
+      ${feats.length ? `<div class="tags">${feats.map(esc).join(' · ')}</div>` : ''}
+      <div class="foot"><a href="${esc(mapUrl)}" target="_blank" rel="noopener">在地图上看 ↗</a></div>
+    </div></article>`;
+}
+
+/* ---------- 全国数字 ---------- */
+async function loadNation() {
+  try {
+    const d = await api('v1/indicator/basic/summary', 'indicators=power_swap_charge_device_num_total,swap_station_num_for_com,intercity_swap_station_num,power_charge_station_device_num_total,power_charge_device_num_total,public_charger_num,charger_other_brand_energy_rate&dim_code=region_code&dim_value=000000');
+    const v = (k) => { const it = d.indicator_map && d.indicator_map[k]; return it && it.indicator_item_map['region_code:000000'] && it.indicator_item_map['region_code:000000'].indicator_value; };
+    const set = (id, val, unit) => { if (val != null) $(id).innerHTML = `${fmt(val)}<small>${unit}</small>`; };
+    set('nAll', v('power_swap_charge_device_num_total'), '座');
+    set('nSwap', v('swap_station_num_for_com'), '座');
+    set('nHwy', v('intercity_swap_station_num'), '座');
+    set('nThird', v('public_charger_num'), '根');
+    if (v('power_charge_station_device_num_total')) $('nCharge').innerHTML = `${fmt(v('power_charge_station_device_num_total'))}<small>座</small>${fmt(v('power_charge_device_num_total'))}<small>根</small>`;
+    const rate = v('charger_other_brand_energy_rate');
+    if (rate != null) $('nRate').textContent = (Number(rate) <= 1 ? Number(rate) * 100 : Number(rate)).toFixed(2) + '%';
+  } catch (e) { $('natTime').textContent = '全国统计暂时读不到，稍后刷新再试。'; }
+}
+async function loadOrders() {
+  try {
+    const d = await api('v1/realtime-indicators', 'area_code=000000&indicator_codes=realtime_swap_order_num,realtime_charge_order_num');
+    const s = d.realtime_swap_order_num, c = d.realtime_charge_order_num;
+    if (s) $('nSwapOrders').textContent = fmt(s.indicator_value);
+    if (c) $('nChargeOrders').textContent = fmt(c.indicator_value);
+    if (s && SNAP) $('natTime').textContent = `数字来自官方加电地图实时统计 · 截至 ${s.event_time_desc}（快照）`;
+    else if (s) {
+      $('natTime').textContent = `数字来自官方加电地图实时统计 · 截至 ${s.event_time_desc}`;
+      $('clock').textContent = '已同步 ' + s.event_time_desc.slice(-8);
+    }
+  } catch (e) {}
+}
+
+/* ---------- 启动 ---------- */
+const drawLegend = () => $('mapLegend').innerHTML =
+  '<div class="lgh">新上线</div>'
+  + [['5.0', '五代换电站'], ['4.0', '四代换电站'], ['swap', '换电站 · 未标注代际'], ['charge', '充电站']]
+    .map(([k, t]) => `<span><img src="${BADGE[k]}" alt="">${t}</span>`).join('')
+  + '<div class="lgh">已有网络</div>'
+  + `<span><i class="dotk" style="background:#1f3a60;width:7px;height:7px"></i>蔚来换电站 <em id="lgSwap"></em></span>`
+  + `<span><i class="dotk" style="background:#7d9cc4;width:6px;height:6px"></i>蔚来充电站 <em id="lgCharge"></em></span>`
+  + `<span><i class="dotk" style="background:#b4c2d4;width:4px;height:4px"></i>第三方充电桩 <em id="lgThird"></em></span>`;
+
+$('mapReset').onclick = () => {
+  if (!chart) return;
+  chart.setOption({ geo: [{ center: [104.2, 35.8], zoom: 1 }, { center: [104.2, 35.8], zoom: 1 }] });
+};
+
+$('range').onclick = async (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  [...$('range').children].forEach((x) => x.classList.toggle('on', x === b));
+  state.range = b.dataset.r; state.gen = '全部'; state.prov = '全部';
+  $('grid').innerHTML = '<div class="empty">读取中…</div>';
+  try { await loadRange(state.range); render(); }
+  catch (err) { $('grid').innerHTML = '<div class="empty">官方数据暂时读不到，请稍后刷新。</div>'; }
+};
+
+(async () => {
+  $('grid').innerHTML = '<div class="empty">正在读取官方新站名录…</div>';
+  await buildBadges();
+  drawLegend();
+  try { await loadRange('day'); render(); }
+  catch (err) { $('heroSub').textContent = '官方数据暂时读不到，请稍后刷新。'; $('grid').innerHTML = ''; }
+  loadNation(); loadOrders();
+  if (SNAP) { $('clock').textContent = '数据快照 ' + SNAP.takenAt; return; }
+  setInterval(loadOrders, 15000);
+  setInterval(async () => { delete state.data[state.range]; try { await loadRange(state.range); render(); } catch (e) {} }, 10 * 60 * 1000);
+})();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,5 @@
+ref/
+publish/
+__pycache__/
+*.tmp
+.env
