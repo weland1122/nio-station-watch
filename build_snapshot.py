@@ -54,7 +54,7 @@ def build_layers():
                 lng, lat = (float(v) for v in s.split(","))
             except ValueError:
                 continue
-            lng, lat = bd2gcj(lng, lat)
+            # 页面用百度地图，官方原始坐标就是百度坐标，不再换算
             if grid:  # 第三方桩太多，按网格去重，只保留分布形状
                 key = (round(lng / grid), round(lat / grid))
                 if key in seen:

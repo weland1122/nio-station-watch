@@ -54,7 +54,21 @@ header nav{margin-left:auto;display:flex;gap:26px;font-size:14px} header nav a{c
 .maplegend .lgh{font-size:11px;color:var(--muted);letter-spacing:1px;margin-top:4px}
 .maplegend .dotk{display:inline-block;border-radius:50%;margin:0 6px 0 6px;flex:none}
 .maplegend em{font-style:normal;color:var(--muted);font-variant-numeric:tabular-nums}
-#nmap{width:100%;height:680px}
+#nmap{width:100%;height:680px;position:relative;z-index:1}
+.maphead,.mapreset{z-index:3!important}
+.nsw-over{position:absolute;left:0;right:0;top:0;height:680px;pointer-events:none;z-index:2;overflow:hidden}
+.nsw-dots{position:absolute;left:0;top:0;pointer-events:none}
+.nsw-marks{position:absolute;inset:0;pointer-events:none}
+.nsw-m{position:absolute;left:0;top:0;width:30px;height:30px;margin:-15px 0 0 -15px;pointer-events:auto;cursor:pointer}
+.nsw-m.small{width:22px;height:22px;margin:-11px 0 0 -11px}
+.nsw-m > img{position:relative;width:100%;height:100%;display:block;filter:drop-shadow(0 2px 5px rgba(4,11,41,.3))}
+.nsw-m::before{content:"";position:absolute;inset:-4px;border-radius:50%;border:1.5px solid var(--ring);animation:nswp 2.6s ease-out infinite}
+@keyframes nswp{from{transform:scale(.7);opacity:.8}to{transform:scale(2);opacity:0}}
+@media (prefers-reduced-motion:reduce){.nsw-m::before{animation:none;opacity:.4}}
+.nsw-m:hover{z-index:10}
+.nsw-tip{display:none;position:absolute;left:38px;top:-10px;width:280px;background:#fff;border-radius:12px;padding:12px 14px;box-shadow:0 14px 36px -12px rgba(4,11,41,.35);cursor:default}
+.nsw-m.right .nsw-tip{left:auto;right:38px}
+.nsw-m:hover .nsw-tip{display:block}
 .mapreset{position:absolute;right:20px;top:20px;z-index:2;border:0;background:#fff;color:var(--ink);border-radius:999px;padding:7px 16px;font:inherit;font-size:13px;cursor:pointer;box-shadow:0 6px 18px -8px rgba(4,11,41,.35)}
 .mapreset:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
 .mapnote{margin:0;padding:10px 24px 14px;font-size:12px;color:var(--ink2);background:rgba(255,255,255,.55)}
@@ -149,7 +163,7 @@ footer{margin:64px 0 30px;color:var(--muted);font-size:12px;line-height:1.9;bord
     </div>
     <div id="nmap" role="img" aria-label="新上线站点分布地图"></div>
     <button type="button" class="mapreset" id="mapReset">回到全国</button>
-    <p class="mapnote">鼠标移到标记上看站点详情，点标记跳到下方卡片；滚轮缩放、拖动平移。地图只画新上线的站，全部站点请看
+    <p class="mapnote">鼠标移到标记上看站点详情，点标记跳到下方卡片；滚轮缩放、拖动平移。底图与配色同蔚来官方加电地图，也可以打开
       <a href="https://chargermap.nio.com/pe/h5/static/chargermap?channel=official" target="_blank" rel="noopener">蔚来官方加电地图 ↗</a></p>
   </section>
 
@@ -198,8 +212,6 @@ footer{margin:64px 0 30px;color:var(--muted);font-size:12px;line-height:1.9;bord
   </footer>
 </main>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/echarts/5.4.3/echarts.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/echarts@4.9.0/map/js/china.js"></script>
 <script>
 (() => {
 'use strict';
@@ -248,19 +260,11 @@ const GEN_COLOR = { '5.0': 'var(--gen5)', '4.0': '#040b29', '3.0': 'var(--gen3)'
 const GEN_NAME = { '5.0': '五代站', '4.0': '四代站', '3.0': '三代站', '2.0': '二代站', '1.0': '一代站' };
 const BAD = /维护|停业|暂停|关闭|故障/;
 
-/* 官方给的是百度坐标，页面里的中国地图用国测局坐标，先换算 */
-function bd2gcj(lng, lat) {
-  const x = lng - 0.0065, y = lat - 0.006;
-  const z = Math.sqrt(x * x + y * y) - 0.00002 * Math.sin(y * Math.PI * 3000 / 180);
-  const t = Math.atan2(y, x) - 0.000003 * Math.cos(x * Math.PI * 3000 / 180);
-  return [z * Math.cos(t), z * Math.sin(t)];
-}
-
 function parse(r) {
   const tags = (r.tag_list_new || []).map((t) => t.text);
   const genTag = tags.find((t) => /^换电站\d/.test(t));
   const gen = r.point_sub_type === 'PowerSwap' ? (genTag ? genTag.replace('换电站', '') : '未标注') : null;
-  const [lng, lat] = bd2gcj(...(r.location || '').split(',').map(Number));
+  const [lng, lat] = (r.location || '').split(',').map(Number);
   const name = r.name.replace(/\s+/g, ' ').trim();
   const base = name.replace(/\s*蔚来(换电站|超充站|目充站|充电站|目的地充电站)\s*$/, '').trim();
   return {
@@ -423,81 +427,154 @@ function render() {
   drawMap(sites);
 }
 
-/* ---------- 新站地图：复刻官方加电地图底图（浅蓝海面、金色国界、全国站点），新站标志叠在最上层 ---------- */
-let chart = null, layers = null, layersTried = false;
-const OFFICIAL = { sea: '#c3daef', land: '#eaf3fb', inner: '#d3e2f0', border: '#c9a45c', swap: '#1f3a60', charge: '#7d9cc4', third: '#b4c2d4' };
+/* ---------- 新站地图：百度地图 + 蔚来官网同款配色（nio_map_style.json），和官网加电地图一致；
+   全国已有站点画在画布层，新站标志是网页元素叠在最上层，两者都按地图实时位置重画 ---------- */
+const BMAP_AK = 'xqciCxNg9dHbZQUpSWAiaFV7JC4IRAPq'; // 百度地图浏览器端 AK，白名单：weland1122.github.io / 127.0.0.1 / localhost
+const HOME = { lng: 104.6, lat: 36.2, zoom: 5 };
+const DOTS = [['third', '#b4c2d4', 1.1], ['charge', '#7d9cc4', 1.7], ['swap', '#1f3a60', 2.3]];
+let bmap = null, layers = null, dotPts = [], markPts = [], dotCanvas = null, markLayer = null, viewKey = '';
 
-async function loadLayers() {
-  if (layersTried) return layers;
-  layersTried = true;
-  try { layers = await (await fetch('layers.json')).json(); } catch (e) { layers = null; }
-  return layers;
-}
-const pairs = (a) => { const out = []; for (let i = 0; i < (a || []).length; i += 2) out.push([a[i], a[i + 1]]); return out; };
-
-async function drawMap(sites) {
-  const el = $('nmap');
-  if (!window.echarts || !echarts.getMap || !echarts.getMap('china')) {
-    el.innerHTML = '<div class="empty">地图组件没有加载成功，刷新页面再试；下方名录不受影响。</div>';
-    return;
-  }
-  const first = !chart;
-  if (first) {
-    chart = echarts.init(el, null, { renderer: 'canvas' });
-    window.addEventListener('resize', () => chart.resize());
-    chart.on('click', (p) => {
-      const k = p.data && p.data.k;
-      const target = k && [...document.querySelectorAll('.site')].find((x) => x.dataset.k === k);
-      if (!target) return;
-      target.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      target.classList.add('flash');
-      setTimeout(() => target.classList.remove('flash'), 1600);
-    });
-    // 两层地图：底层画金色粗边（只露出国界），上层盖住省界；拖动缩放时让底层跟着上层走
-    chart.on('georoam', () => {
-      const g = chart.getOption().geo;
-      chart.setOption({ geo: [{ center: g[1].center, zoom: g[1].zoom }, {}] });
-    });
-  }
-  const L = await loadLayers();
-  const pts = sites.filter((g) => isFinite(g.lng) && isFinite(g.lat)).map((g) => ({
-    name: g.base, value: [g.lng, g.lat], k: g.main.id, site: g,
-    symbol: 'image://' + badgeOf(g), symbolSize: g.swap ? 30 : 22
+let baiduPromise = null;
+function loadBaidu() {
+  if (window.BMapGL && BMapGL.Map) return Promise.resolve(true);
+  return baiduPromise || (baiduPromise = new Promise((ok) => {
+    window.__nswBaidu = () => ok(true);
+    const s = document.createElement('script');
+    s.src = `https://api.map.baidu.com/api?v=1.0&type=webgl&ak=${BMAP_AK}&callback=__nswBaidu`;
+    s.onerror = () => ok(false);
+    document.head.appendChild(s);
+    // 回调有时不触发：再每 300 毫秒检查一次地图代码是否就绪
+    const t = setInterval(() => { if (window.BMapGL && BMapGL.Map && BMapGL.Point) { clearInterval(t); ok(true); } }, 300);
+    setTimeout(() => { clearInterval(t); ok(!!(window.BMapGL && BMapGL.Map)); }, 15000);
   }));
-  const ripples = pts.filter((p) => p.site.swap).map((p) => ({ value: p.value, itemStyle: { color: RIPPLE[p.site.swap.gen] || '#8a93a6' } }));
-  const geoBase = { map: 'china', layoutCenter: ['54%', '52%'], layoutSize: '138%', silent: true, label: { show: false }, emphasis: { disabled: true }, select: { disabled: true } };
-  const base = (data, size, color, z, name) => ({
-    type: 'scatter', name, coordinateSystem: 'geo', geoIndex: 1, data, symbolSize: size, large: true, largeThreshold: 1000,
-    silent: true, z, itemStyle: { color }, animation: false
-  });
-  const option = {
-    backgroundColor: OFFICIAL.sea,
-    tooltip: {
-      trigger: 'item', confine: true, backgroundColor: '#ffffff', borderWidth: 0, padding: [12, 14],
-      textStyle: { color: '#040b29' }, extraCssText: 'border-radius:12px;box-shadow:0 14px 36px -12px rgba(4,11,41,.35)',
-      formatter: (p) => (p.data && p.data.site ? tip(p.data.site) : '')
-    },
-    geo: [
-      { ...geoBase, z: 0, itemStyle: { areaColor: OFFICIAL.land, borderColor: OFFICIAL.border, borderWidth: 2.6 } },
-      { ...geoBase, z: 1, roam: true, scaleLimit: { min: 0.8, max: 14 }, silent: false,
-        itemStyle: { areaColor: OFFICIAL.land, borderColor: OFFICIAL.inner, borderWidth: 0.6 } }
-    ],
-    series: [
-      base(L ? pairs(L.third) : [], 1.6, OFFICIAL.third, 2, 'third'),
-      base(L ? pairs(L.charge) : [], 3.2, OFFICIAL.charge, 3, 'charge'),
-      base(L ? pairs(L.swap) : [], 4.4, OFFICIAL.swap, 4, 'swap'),
-      { type: 'effectScatter', coordinateSystem: 'geo', geoIndex: 1, data: ripples, symbolSize: 28, silent: true, z: 5,
-        rippleEffect: { scale: 2.4, brushType: 'stroke', period: 3 }, itemStyle: { opacity: 0.6 } },
-      { type: 'scatter', coordinateSystem: 'geo', geoIndex: 1, data: pts, z: 6, emphasis: { scale: 1.35 } }
-    ]
-  };
-  if (first) chart.setOption(option);
-  else chart.setOption({ series: option.series }, { replaceMerge: ['series'] });
-  if (L && L.counts) {
-    $('lgSwap').textContent = fmt(L.counts.swap);
-    $('lgCharge').textContent = fmt(L.counts.charge);
-    $('lgThird').textContent = fmt(L.counts.third);
+}
+loadBaidu(); // 页面一打开就开始下载地图代码
+
+// 地图滚动到可见区域时才创建：百度地图在屏幕外创建时不渲染底图（会一直是灰的）
+const mapVisible = new Promise((ok) => {
+  if (!('IntersectionObserver' in window)) return ok();
+  const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { io.disconnect(); ok(); } }, { threshold: 0.05 });
+  io.observe($('nmap'));
+});
+let initPromise = null;
+function initMap() {
+  return initPromise || (initPromise = createMap().catch((e) => {
+    window.__nswErr = String(e && e.stack || e); // 出错时记录，方便排查
+    $('nmap').innerHTML = '<div class="empty">地图没有加载成功，刷新页面再试；下方名录不受影响。</div>';
+    return null;
+  }));
+}
+const T = (window.__nswT = {}); const tick = (k) => { T[k] = Math.round(performance.now()); };
+async function createMap() {
+  tick('init');
+  await mapVisible; tick('visible');
+  const el = $('nmap');
+  const okBaidu = await loadBaidu(); tick('baidu');
+  if (!okBaidu) { el.innerHTML = '<div class="empty">地图没有加载成功，刷新页面再试；下方名录不受影响。</div>'; return null; }
+  bmap = new BMapGL.Map(el, { enableIconClick: false });
+  bmap.centerAndZoom(new BMapGL.Point(HOME.lng, HOME.lat), HOME.zoom);
+  bmap.enableScrollWheelZoom(true);
+  if (bmap.disableInertialDragging) bmap.disableInertialDragging(); // 拖动松手后不再滑出去很远
+  window.__nswMap = bmap; tick('map'); // 方便调试
+  // 官网同款配色：要等底图第一次加载完再套，太早套会导致底图变灰（官网代码里也有重试逻辑）
+  (async () => {
+    try {
+      const styleJson = await (await fetch('nio_map_style.json')).json();
+      await new Promise((ok) => { bmap.addEventListener('tilesloaded', ok); setTimeout(ok, 1200); });
+      bmap.setMapStyleV2({ styleJson });
+    } catch (e) {}
+  })();
+  try { layers = await (await fetch('layers.json')).json(); } catch (e) { layers = null; }
+  tick('layers');
+  if (layers) {
+    dotPts = DOTS.map(([k, color, r]) => {
+      const a = layers[k] || [], pts = [];
+      for (let i = 0; i < a.length; i += 2) pts.push(new BMapGL.Point(a[i], a[i + 1]));
+      return { pts, color, r };
+    });
+    $('lgSwap').textContent = fmt(layers.counts.swap);
+    $('lgCharge').textContent = fmt(layers.counts.charge);
+    $('lgThird').textContent = fmt(layers.counts.third);
   }
+  // 叠加层放在地图容器外面、盖在地图上方（放进百度的容器里会干扰底图渲染）
+  const box = bmap.getContainer();
+  const over = document.createElement('div');
+  over.className = 'nsw-over';
+  box.insertAdjacentElement('afterend', over);
+  dotCanvas = document.createElement('canvas');
+  dotCanvas.className = 'nsw-dots';
+  markLayer = document.createElement('div');
+  markLayer.className = 'nsw-marks';
+  over.appendChild(dotCanvas);
+  over.appendChild(markLayer);
+  markLayer.addEventListener('click', (e) => {
+    const m = e.target.closest('.nsw-m'); if (!m) return;
+    const target = [...document.querySelectorAll('.site')].find((x) => x.dataset.k === m.dataset.k);
+    if (!target) return;
+    target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    target.classList.add('flash');
+    setTimeout(() => target.classList.remove('flash'), 1600);
+  });
+  (function follow() { // 地图一动就重画：画布上的全国站点 + 新站标志的位置
+    const c = bmap.getCenter();
+    const key = [bmap.getZoom(), c.lng, c.lat, bmap.getHeading ? bmap.getHeading() : 0, bmap.getTilt ? bmap.getTilt() : 0, box.clientWidth, box.clientHeight].join(',');
+    if (key !== viewKey) { viewKey = key; redraw(); }
+    requestAnimationFrame(follow);
+  })();
+  return bmap;
+}
+
+function redraw() {
+  if (!bmap) return;
+  const box = bmap.getContainer(), w = box.clientWidth, h = box.clientHeight, d = window.devicePixelRatio || 1;
+  const over = dotCanvas.parentElement;
+  over.style.top = box.offsetTop + 'px'; over.style.height = h + 'px';
+  if (dotCanvas.width !== Math.round(w * d) || dotCanvas.height !== Math.round(h * d)) {
+    dotCanvas.width = Math.round(w * d); dotCanvas.height = Math.round(h * d);
+    dotCanvas.style.width = w + 'px'; dotCanvas.style.height = h + 'px';
+  }
+  const ctx = dotCanvas.getContext('2d');
+  ctx.setTransform(d, 0, 0, d, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+  const k = Math.max(0.8, Math.min(2.4, (bmap.getZoom() - 3) / 3));
+  for (const L of dotPts) {
+    const r = L.r * k;
+    ctx.fillStyle = L.color;
+    ctx.beginPath();
+    for (const p of L.pts) {
+      const px = bmap.pointToPixel(p);
+      if (px.x < -4 || px.y < -4 || px.x > w + 4 || px.y > h + 4) continue;
+      ctx.moveTo(px.x + r, px.y);
+      ctx.arc(px.x, px.y, r, 0, 6.2832);
+    }
+    ctx.fill();
+  }
+  for (const m of markPts) {
+    const px = bmap.pointToPixel(m.p);
+    m.el.style.transform = `translate(${px.x}px,${px.y}px)`;
+    m.el.classList.toggle('right', px.x > w - 320);
+  }
+}
+
+let lastSites = [];
+async function drawMap(sites) {
+  lastSites = sites;
+  if (!(await initMap())) return;
+  sites = lastSites; // 等地图期间筛选可能变了，用最新的
+  markLayer.textContent = '';
+  markPts = [];
+  for (const g of sites) {
+    if (!isFinite(g.lng) || !isFinite(g.lat)) continue;
+    const el = document.createElement('div');
+    const kind = g.swap ? (BADGE_SPEC[g.swap.gen] ? g.swap.gen : 'swap') : 'charge';
+    el.className = 'nsw-m' + (g.swap ? '' : ' small');
+    el.dataset.k = g.main.id;
+    el.style.setProperty('--ring', RIPPLE[kind] || '#8a93a6');
+    el.innerHTML = `<img src="${badgeOf(g)}" alt=""><div class="nsw-tip">${tip(g)}</div>`;
+    markLayer.appendChild(el);
+    markPts.push({ el, p: new BMapGL.Point(g.lng, g.lat) });
+  }
+  viewKey = '';
 }
 
 function tip(g) {
@@ -525,7 +602,7 @@ function card(g) {
   const seen = firstSeen[m.id];
   const status = [...new Set(g.items.flatMap((x) => x.status))];
   const feats = [...new Set(g.items.flatMap((x) => x.features))].filter((t) => t !== '高速服务区').slice(0, 5);
-  const mapUrl = `https://api.map.baidu.com/marker?location=${m.lat},${m.lng}&title=${encodeURIComponent(m.name)}&content=${encodeURIComponent(m.address || '')}&output=html&coord_type=gcj02&src=nsw`;
+  const mapUrl = `https://api.map.baidu.com/marker?location=${m.lat},${m.lng}&title=${encodeURIComponent(m.name)}&content=${encodeURIComponent(m.address || '')}&output=html&coord_type=bd09ll&src=nsw`;
   return `<article class="site" data-k="${esc(m.id)}">
     <div class="band"><span class="gen" style="color:${genBg}"><img src="${badgeOf(g)}" alt="" width="22" height="22">${esc(genTxt)}</span>
       ${seen ? `<span class="newtag">首次发现 ${seen.slice(5)}</span>` : ''}</div>
@@ -579,8 +656,7 @@ const drawLegend = () => $('mapLegend').innerHTML =
   + `<span><i class="dotk" style="background:#b4c2d4;width:4px;height:4px"></i>第三方充电桩 <em id="lgThird"></em></span>`;
 
 $('mapReset').onclick = () => {
-  if (!chart) return;
-  chart.setOption({ geo: [{ center: [104.2, 35.8], zoom: 1 }, { center: [104.2, 35.8], zoom: 1 }] });
+  if (bmap) bmap.centerAndZoom(new BMapGL.Point(HOME.lng, HOME.lat), HOME.zoom);
 };
 
 $('range').onclick = async (e) => {
